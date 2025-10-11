@@ -11,7 +11,7 @@ class TransformationService:
         self.llm_service = LLMService()
         self.validation_service = ValidationService()
     
-    async def generate_transformation(
+    def generate_transformation(
         self,
         input_json: Dict[str, Any],
         target_json: Dict[str, Any],
@@ -22,12 +22,12 @@ class TransformationService:
         """
         try:
             # Step 1: Analyze the transformation needed
-            analysis = await self.llm_service.analyze_transformation(
+            analysis = self.llm_service.analyze_transformation(
                 input_json, target_json
             )
             
             # Step 2: Generate JOLT specification
-            jolt_spec = await self.llm_service.generate_jolt_spec(
+            jolt_spec = self.llm_service.generate_jolt_spec(
                 input_json,
                 target_json,
                 description=f"Use case: {use_case}"

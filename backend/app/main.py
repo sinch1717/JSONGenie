@@ -65,6 +65,9 @@ class HealthResponse(BaseModel):
     timestamp: str
     version: str
 
+# -------------------------
+#       End Points
+# -------------------------
 
 # Health check endpoint
 @app.get("/api/health", response_model=HealthResponse)
@@ -100,7 +103,7 @@ async def transform_json(request: TransformationRequest):
                 raise HTTPException(status_code=400, detail="Invalid target JSON format")
             
             # Generate transformation using AI
-            result = await transformation_service.generate_transformation(
+            result = transformation_service.generate_transformation(
                 input_json=request.input_json,
                 target_json=request.target_json,
                 use_case=request.use_case
@@ -109,7 +112,7 @@ async def transform_json(request: TransformationRequest):
         # Case 2: Only input + prompt provided
         elif request.prompt:
             # Use LLM to understand prompt and generate transformation
-            result = await llm_service.prompt_to_transformation(
+            result = llm_service.prompt_to_transformation(
                 input_json=request.input_json,
                 prompt=request.prompt,
                 use_case=request.use_case
@@ -154,7 +157,7 @@ async def generate_jolt(request: JOLTGenerationRequest):
             raise HTTPException(status_code=400, detail="Invalid target JSON")
         
         # Generate JOLT spec using AI
-        jolt_spec = await llm_service.generate_jolt_spec(
+        jolt_spec = llm_service.generate_jolt_spec(
             input_json=request.input_json,
             target_json=request.target_json,
             description=request.description

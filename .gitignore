@@ -1,0 +1,42 @@
+# General
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.log
+*.tmp
+
+# Environment files
+.env
+
+# Virtual environments
+venv/
+env/
+.virtualenv/
+
+# IDE-specific files
+.vscode/
+.idea/
+*.swp
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Test coverage reports
+htmlcov/
+.coverage
+*.cover
+*.py,cover
+
+# Python packaging
+*.egg
+*.egg-info/
+dist/
+build/
+*.wheel
+
+# Cache files
+.cache/
+*.mypy_cache/
+*.pytest_cache/
