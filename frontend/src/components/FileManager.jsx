@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Upload, FolderOpen, File, Trash2, Eye } from 'lucide-react';
-import { uploadFile, getFiles, deleteFile } from '../services/api';
+import { api } from '../services/api';
 
 function FileManager({ onFileSelect }) {
   const [files, setFiles] = useState({
@@ -20,7 +20,7 @@ function FileManager({ onFileSelect }) {
       formData.append('file', file);
       formData.append('type', type);
 
-      await uploadFile(formData);
+      await api.uploadFile(formData);
       
       // Refresh file list
       await loadFiles();
@@ -38,8 +38,8 @@ function FileManager({ onFileSelect }) {
   const loadFiles = async () => {
     try {
       const [inputFiles, targetFiles] = await Promise.all([
-        getFiles('inputs'),
-        getFiles('targets')
+        api.listFiles('inputs'),
+        api.listFiles('targets')
       ]);
       
       setFiles({
@@ -55,7 +55,7 @@ function FileManager({ onFileSelect }) {
     if (!confirm(`Delete ${filename}?`)) return;
 
     try {
-      await deleteFile(filename, type);
+      await api.deleteFile(filename, type);
       await loadFiles();
     } catch (error) {
       console.error('Delete error:', error);

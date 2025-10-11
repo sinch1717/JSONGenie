@@ -1,23 +1,59 @@
-# General
+# Python
 *.pyc
 *.pyo
 *.pyd
 __pycache__/
-*.log
-*.tmp
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
 
 # Environment files
 .env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
 # Virtual environments
 venv/
 env/
 .virtualenv/
+ENV/
+.venv/
+
+# Frontend
+node_modules/
+/frontend/node_modules/
+/gemini-bridge/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
 # IDE-specific files
 .vscode/
 .idea/
 *.swp
+*.swo
+.project
+.classpath
+.settings/
+*.sublime-workspace
+*.sublime-project
 
 # OS-specific files
 .DS_Store
@@ -26,17 +62,24 @@ Thumbs.db
 # Test coverage reports
 htmlcov/
 .coverage
+coverage/
 *.cover
 *.py,cover
 
-# Python packaging
-*.egg
-*.egg-info/
-dist/
-build/
-*.wheel
+# Project specific
+/backend/workspace/
+/backend/workespace/
+/backend/app/__pycache__/
+/backend/app/*/__pycache__/
+/backend/tests/__pycache__/
+
+# Logs
+logs/
+*.log
+*.log.*
 
 # Cache files
 .cache/
 *.mypy_cache/
 *.pytest_cache/
+.eslintcache

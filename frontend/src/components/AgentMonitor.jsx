@@ -1,4 +1,5 @@
-import { useAgentMonitor } from '.src/hooks/useWebSocket';
+import React from 'react';
+import { useAgentMonitor } from '../hooks/useWebSocket';
 import { Activity, CheckCircle, AlertCircle, Clock, FileText } from 'lucide-react';
 
 function AgentMonitor() {

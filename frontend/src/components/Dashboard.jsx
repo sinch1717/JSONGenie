@@ -1,3 +1,4 @@
+import React from 'react';
 import { useState, useEffect } from 'react';
 import AgentMonitor from './AgentMonitor';
 import FileManager from './FileManager';

@@ -1,86 +1,44 @@
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from pathlib import Path
-import asyncio
-
 from app.core.config import settings
-from app.core.websocket_manager import ConnectionManager, EventManager
-from app.services.ollama_service import OllamaService
-from app.services.file_watcher import FileWatcherAgent
-from app.services.change_analyzer import ChangeAnalyzer
-from app.services.decision_engine import DecisionEngine
-from app.services.jolt_generator import JoltGenerator
-from app.services.validation_service import ValidationService
-from app.services.metadata_manager import MetadataManager
-from app.api import transform, files
+from app.api import websocket, transform, files
+from app.services.ollama_service import ollama_service
+from app.services.gemini_bridge import gemini_bridge
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-# Global instances
-connection_manager = ConnectionManager()
-event_manager = EventManager(connection_manager)
-file_watcher_task = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """
-    Lifecycle manager - starts/stops file watcher agent
-    """
-    global file_watcher_task
+    """Application lifespan events"""
+    # Startup
+    logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
+    logger.info(f"Ollama host: {settings.OLLAMA_HOST}")
+    logger.info(f"Workspace: {settings.WORKSPACE_ROOT}")
     
-    logger.info("🚀 Starting JSONGenie backend...")
+    # Check service availability
+    ollama_available = await ollama_service.check_availability()
+    gemini_available = await gemini_bridge.check_availability()
     
-    # Initialize services
-    ollama_service = OllamaService()
-    change_analyzer = ChangeAnalyzer()
-    decision_engine = DecisionEngine()
-    jolt_generator = JoltGenerator(ollama_service)
-    validation_service = ValidationService()
-    metadata_manager = MetadataManager()
-    
-    # Initialize file watcher agent
-    workspace_path = Path(settings.WORKSPACE_DIR)
-    file_watcher = FileWatcherAgent(
-        workspace_path=workspace_path,
-        event_manager=event_manager,
-        change_analyzer=change_analyzer,
-        decision_engine=decision_engine,
-        jolt_generator=jolt_generator,
-        validation_service=validation_service,
-        metadata_manager=metadata_manager
-    )
-    
-    # Start file watcher in background
-    file_watcher_task = asyncio.create_task(file_watcher.start())
-    logger.info("🤖 File watcher agent started")
-    
-    # Store instances in app state
-    app.state.ollama = ollama_service
-    app.state.file_watcher = file_watcher
-    app.state.event_manager = event_manager
+    logger.info(f"Ollama: {'✓ Available' if ollama_available else '✗ Unavailable'}")
+    logger.info(f"Gemini Bridge: {'✓ Available' if gemini_available else '✗ Unavailable'}")
     
     yield
     
     # Shutdown
-    logger.info("🛑 Shutting down...")
-    if file_watcher_task:
-        file_watcher_task.cancel()
-        try:
-            await file_watcher_task
-        except asyncio.CancelledError:
-            pass
+    logger.info("Shutting down application")
+
 
 # Create FastAPI app
 app = FastAPI(
-    title="JSONGenie API",
-    description="Agentic JSON transformation with adaptive JOLT generation",
-    version="2.0.0",
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
     lifespan=lifespan
 )
 
-# CORS
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -90,71 +48,55 @@ app.add_middleware(
 )
 
 # Include routers
-app.include_router(transform.router, prefix="/api", tags=["Transformation"])
-app.include_router(files.router, prefix="/api", tags=["Files"])
+app.include_router(websocket.router, tags=["WebSocket"])
+app.include_router(
+    transform.router,
+    prefix=f"{settings.API_PREFIX}/transform",
+    tags=["Transformation"]
+)
+app.include_router(
+    files.router,
+    prefix=f"{settings.API_PREFIX}/files",
+    tags=["Files"]
+)
 
-# WebSocket endpoint
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
-    """
-    WebSocket endpoint for real-time updates
-    """
-    await connection_manager.connect(websocket)
-    
-    try:
-        while True:
-            # Keep connection alive and handle incoming messages
-            data = await websocket.receive_text()
-            
-            # Handle client messages if needed
-            # For now, just echo back
-            await websocket.send_json({
-                "type": "echo",
-                "message": f"Received: {data}"
-            })
-    
-    except WebSocketDisconnect:
-        connection_manager.disconnect(websocket)
-        logger.info("Client disconnected")
 
-# Health check
-@app.get("/api/health")
-async def health_check():
-    """Health check with service status"""
-    
-    # Check Ollama
-    ollama_healthy = await app.state.ollama.check_health()
-    
-    return {
-        "status": "healthy",
-        "services": {
-            "ollama": "connected" if ollama_healthy else "disconnected",
-            "file_watcher": "active" if file_watcher_task and not file_watcher_task.done() else "inactive",
-            "websocket": f"{len(connection_manager.active_connections)} connections"
-        },
-        "version": "2.0.0"
-    }
-
-# Root endpoint
 @app.get("/")
 async def root():
+    """Root endpoint"""
     return {
-        "message": "JSONGenie v2.0 - Agentic JSON Transformation",
-        "features": [
-            "Autonomous file system monitoring",
-            "Adaptive JOLT generation",
-            "Real-time WebSocket updates",
-            "Ollama-powered (local LLM)"
-        ],
-        "docs": "/docs",
-        "websocket": "/ws"
+        "name": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "status": "running"
     }
+
+
+@app.get(f"{settings.API_PREFIX}/status")
+async def get_status():
+    """Get service status"""
+    ollama_available = await ollama_service.check_availability()
+    gemini_available = await gemini_bridge.check_availability()
+    
+    return {
+        "ollama": "online" if ollama_available else "offline",
+        "gemini": "online" if gemini_available else "offline",
+        "watcher": "active" if settings.WATCH_ENABLED else "disabled"
+    }
+
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy"}
+
 
 if __name__ == "__main__":
     import uvicorn
+    
     uvicorn.run(
         "app.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=True
+        host=settings.APP_HOST,
+        port=settings.APP_PORT,
+        reload=settings.DEBUG,
+        log_level=settings.LOG_LEVEL.lower()
     )
