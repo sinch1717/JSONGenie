@@ -3,6 +3,7 @@ JSON utility functions for JSONGenie
 """
 import json
 from typing import Dict, Any, List, Optional, Union
+import json
 
 
 def safe_json_loads(json_string: str, default: Any = None) -> Any:
@@ -97,3 +98,36 @@ def deep_merge(dict1: Dict[str, Any], dict2: Dict[str, Any]) -> Dict[str, Any]:
             result[key] = value
     
     return result
+
+def validate_json(data: Any, schema: Dict[str, Any]) -> bool:
+    """
+    Validate JSON data against a simple schema
+    """
+    if not isinstance(data, dict) or not isinstance(schema, dict):
+        return False
+    
+    for key, value_type in schema.items():
+        if key not in data or not isinstance(data[key], value_type):
+            return False
+    
+    return True
+
+def deep_diff(dict1: Dict[str, Any], dict2: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Compute the deep difference between two dictionaries
+    """
+    diff = {}
+    
+    for key in dict1.keys() | dict2.keys():
+        if key not in dict1:
+            diff[key] = {"added": dict2[key]}
+        elif key not in dict2:
+            diff[key] = {"removed": dict1[key]}
+        elif isinstance(dict1[key], dict) and isinstance(dict2[key], dict):
+            nested_diff = deep_diff(dict1[key], dict2[key])
+            if nested_diff:
+                diff[key] = nested_diff
+        elif dict1[key] != dict2[key]:
+            diff[key] = {"from": dict1[key], "to": dict2[key]}
+    
+    return diff

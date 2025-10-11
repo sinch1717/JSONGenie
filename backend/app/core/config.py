@@ -2,6 +2,13 @@ from pydantic_settings import BaseSettings
 from pathlib import Path
 
 class Settings(BaseSettings):
+    # log_level: str = "INFO"
+    LOG_LEVEL: str = "INFO"
+    APP_NAME: str = "JsonGenie"
+    APP_VERSION: str = "0.1.0"
+    API_PREFIX: str = "/api/v1"
+    METADATA_DIR: Path = Path("./metadata")
+
     # Ollama Configuration
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.1:8b"

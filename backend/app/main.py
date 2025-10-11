@@ -15,8 +15,8 @@ async def lifespan(app: FastAPI):
     """Application lifespan events"""
     # Startup
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
-    logger.info(f"Ollama host: {settings.OLLAMA_HOST}")
-    logger.info(f"Workspace: {settings.WORKSPACE_ROOT}")
+    logger.info(f"Ollama host: {settings.OLLAMA_URL}")
+    logger.info(f"Workspace: {settings.WORKSPACE_DIR}")
     
     # Check service availability
     ollama_available = await ollama_service.check_availability()
@@ -95,7 +95,7 @@ if __name__ == "__main__":
     
     uvicorn.run(
         "app.main:app",
-        host=settings.APP_HOST,
+        host=settings.APP_URL,
         port=settings.APP_PORT,
         reload=settings.DEBUG,
         log_level=settings.LOG_LEVEL.lower()

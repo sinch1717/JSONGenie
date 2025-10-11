@@ -35,6 +35,7 @@ env/
 .virtualenv/
 ENV/
 .venv/
+.ven/
 
 # Frontend
 node_modules/
@@ -83,3 +84,188 @@ logs/
 *.mypy_cache/
 *.pytest_cache/
 .eslintcache
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage/
+*.cover
+*.py,cover
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# pyenv
+.python-version
+
+# pipenv
+Pipfile.lock
+
+# poetry
+poetry.lock
+
+# PEP 582; used by e.g. python-poetry
+__pypackages__/
+
+# Celery stuff
+celerybeat-schedule
+celerybeat.pid
+
+# SageMath parsed files
+*.sage.py
+
+# Environments
+.env
+.env.*
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+.virtualenv/
+.ven/
+
+# VS Code
+.vscode/
+.vscode/*
+
+# JetBrains
+.idea/
+*.iml
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Thumbnails
+._*
+
+# Icon must end with two \
+# to avoid being ignored by git's core.excludesfile
+Icon
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+~*
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Node
+node_modules/
+/frontend/node_modules/
+/gemini-bridge/node_modules/
+
+# Build outputs
+dist/
+build/
+out/
+
+# Vite
+/.vite
+
+# Environment files that may contain secrets
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Terraform
+.terraform/
+
+# Docker
+docker-compose.override.yml
+.dockerignore
+
+# Misc
+*.pem
+*.key
+*.crt
+*.p12
+
+# Specific project/IDE folders
+/backend/workspace/
+/backend/workespace/
+/backend/app/__pycache__/
+/backend/app/*/__pycache__/
+/backend/tests/__pycache__/
+
+# Optional: OS-specific files and editors
+*~
+*.swp
+*.swo
