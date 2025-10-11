@@ -1,334 +1,160 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Optional, Dict, Any, List
-import json
-from datetime import datetime
+from contextlib import asynccontextmanager
+from pathlib import Path
+import asyncio
 
-# Import services (we'll create these next)
-from app.services.llm_service import LLMService
-from app.services.transformation_service import TransformationService
+from app.core.config import settings
+from app.core.websocket_manager import ConnectionManager, EventManager
+from app.services.ollama_service import OllamaService
+from app.services.file_watcher import FileWatcherAgent
+from app.services.change_analyzer import ChangeAnalyzer
+from app.services.decision_engine import DecisionEngine
+from app.services.jolt_generator import JoltGenerator
 from app.services.validation_service import ValidationService
+from app.services.metadata_manager import MetadataManager
+from app.api import transform, files
+from app.utils.logger import get_logger
 
-# Initialize FastAPI app
+logger = get_logger(__name__)
+
+# Global instances
+connection_manager = ConnectionManager()
+event_manager = EventManager(connection_manager)
+file_watcher_task = None
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Lifecycle manager - starts/stops file watcher agent
+    """
+    global file_watcher_task
+    
+    logger.info("🚀 Starting JSONGenie backend...")
+    
+    # Initialize services
+    ollama_service = OllamaService()
+    change_analyzer = ChangeAnalyzer()
+    decision_engine = DecisionEngine()
+    jolt_generator = JoltGenerator(ollama_service)
+    validation_service = ValidationService()
+    metadata_manager = MetadataManager()
+    
+    # Initialize file watcher agent
+    workspace_path = Path(settings.WORKSPACE_DIR)
+    file_watcher = FileWatcherAgent(
+        workspace_path=workspace_path,
+        event_manager=event_manager,
+        change_analyzer=change_analyzer,
+        decision_engine=decision_engine,
+        jolt_generator=jolt_generator,
+        validation_service=validation_service,
+        metadata_manager=metadata_manager
+    )
+    
+    # Start file watcher in background
+    file_watcher_task = asyncio.create_task(file_watcher.start())
+    logger.info("🤖 File watcher agent started")
+    
+    # Store instances in app state
+    app.state.ollama = ollama_service
+    app.state.file_watcher = file_watcher
+    app.state.event_manager = event_manager
+    
+    yield
+    
+    # Shutdown
+    logger.info("🛑 Shutting down...")
+    if file_watcher_task:
+        file_watcher_task.cancel()
+        try:
+            await file_watcher_task
+        except asyncio.CancelledError:
+            pass
+
+# Create FastAPI app
 app = FastAPI(
     title="JSONGenie API",
-    description="AI-powered JSON transformation and JOLT generation",
-    version="1.0.0"
+    description="Agentic JSON transformation with adaptive JOLT generation",
+    version="2.0.0",
+    lifespan=lifespan
 )
 
-# CORS configuration
+# CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],  # Frontend URLs
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Initialize services
-llm_service = LLMService()
-transformation_service = TransformationService()
-validation_service = ValidationService()
+# Include routers
+app.include_router(transform.router, prefix="/api", tags=["Transformation"])
+app.include_router(files.router, prefix="/api", tags=["Files"])
 
-
-# Pydantic models for request/response
-class TransformationRequest(BaseModel):
-    input_json: Dict[str, Any]
-    target_json: Optional[Dict[str, Any]] = None
-    prompt: Optional[str] = None
-    use_case: Optional[str] = "general"  # kyc, loan, transaction, general
-
-
-class JOLTGenerationRequest(BaseModel):
-    input_json: Dict[str, Any]
-    target_json: Dict[str, Any]
-    description: Optional[str] = None
-
-
-class ValidationRequest(BaseModel):
-    json_data: Dict[str, Any]
-    schema: Optional[Dict[str, Any]] = None
-
-
-class TransformationResponse(BaseModel):
-    success: bool
-    output_json: Optional[Dict[str, Any]] = None
-    jolt_spec: Optional[List[Dict[str, Any]]] = None
-    transformation_steps: Optional[List[str]] = None
-    error: Optional[str] = None
-    processing_time: float
-
-
-class HealthResponse(BaseModel):
-    status: str
-    timestamp: str
-    version: str
-
-# -------------------------
-#       End Points
-# -------------------------
-
-# Health check endpoint
-@app.get("/api/health", response_model=HealthResponse)
-async def health_check():
-    """Check if the API is running"""
-    return HealthResponse(
-        status="healthy",
-        timestamp=datetime.now().isoformat(),
-        version="1.0.0"
-    )
-
-
-# Main transformation endpoint
-@app.post("/api/transform", response_model=TransformationResponse)
-async def transform_json(request: TransformationRequest):
+# WebSocket endpoint
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
     """
-    Transform JSON using AI-powered analysis
-    Can work with:
-    1. Input + Target JSON (generates transformation)
-    2. Input + Natural language prompt (generates target and transformation)
+    WebSocket endpoint for real-time updates
     """
-    start_time = datetime.now()
+    await connection_manager.connect(websocket)
     
     try:
-        # Validate input JSON
-        if not validation_service.validate_json(request.input_json):
-            raise HTTPException(status_code=400, detail="Invalid input JSON format")
-        
-        # Case 1: Both input and target provided
-        if request.target_json:
-            # Validate target JSON
-            if not validation_service.validate_json(request.target_json):
-                raise HTTPException(status_code=400, detail="Invalid target JSON format")
+        while True:
+            # Keep connection alive and handle incoming messages
+            data = await websocket.receive_text()
             
-            # Generate transformation using AI
-            result = transformation_service.generate_transformation(
-                input_json=request.input_json,
-                target_json=request.target_json,
-                use_case=request.use_case
-            )
-        
-        # Case 2: Only input + prompt provided
-        elif request.prompt:
-            # Use LLM to understand prompt and generate transformation
-            result = llm_service.prompt_to_transformation(
-                input_json=request.input_json,
-                prompt=request.prompt,
-                use_case=request.use_case
-            )
-        
-        else:
-            raise HTTPException(
-                status_code=400,
-                detail="Either target_json or prompt must be provided"
-            )
-        
-        processing_time = (datetime.now() - start_time).total_seconds()
-        
-        return TransformationResponse(
-            success=True,
-            output_json=result.get("output_json"),
-            jolt_spec=result.get("jolt_spec"),
-            transformation_steps=result.get("steps"),
-            processing_time=processing_time
-        )
+            # Handle client messages if needed
+            # For now, just echo back
+            await websocket.send_json({
+                "type": "echo",
+                "message": f"Received: {data}"
+            })
     
-    except Exception as e:
-        processing_time = (datetime.now() - start_time).total_seconds()
-        return TransformationResponse(
-            success=False,
-            error=str(e),
-            processing_time=processing_time
-        )
+    except WebSocketDisconnect:
+        connection_manager.disconnect(websocket)
+        logger.info("Client disconnected")
 
-
-# Generate JOLT specification
-@app.post("/api/generate-jolt")
-async def generate_jolt(request: JOLTGenerationRequest):
-    """Generate JOLT transformation specification from input/output pair"""
-    start_time = datetime.now()
+# Health check
+@app.get("/api/health")
+async def health_check():
+    """Health check with service status"""
     
-    try:
-        # Validate JSONs
-        if not validation_service.validate_json(request.input_json):
-            raise HTTPException(status_code=400, detail="Invalid input JSON")
-        if not validation_service.validate_json(request.target_json):
-            raise HTTPException(status_code=400, detail="Invalid target JSON")
-        
-        # Generate JOLT spec using AI
-        jolt_spec = llm_service.generate_jolt_spec(
-            input_json=request.input_json,
-            target_json=request.target_json,
-            description=request.description
-        )
-        
-        processing_time = (datetime.now() - start_time).total_seconds()
-        
-        return {
-            "success": True,
-            "jolt_spec": jolt_spec,
-            "processing_time": processing_time
-        }
+    # Check Ollama
+    ollama_healthy = await app.state.ollama.check_health()
     
-    except Exception as e:
-        processing_time = (datetime.now() - start_time).total_seconds()
-        return {
-            "success": False,
-            "error": str(e),
-            "processing_time": processing_time
-        }
-
-
-# Validate JSON endpoint
-@app.post("/api/validate-json")
-async def validate_json(request: ValidationRequest):
-    """Validate JSON structure and optionally against a schema"""
-    try:
-        is_valid = validation_service.validate_json(request.json_data)
-        
-        if request.schema:
-            schema_valid = validation_service.validate_against_schema(
-                request.json_data,
-                request.schema
-            )
-            return {
-                "valid": is_valid and schema_valid,
-                "structure_valid": is_valid,
-                "schema_valid": schema_valid
-            }
-        
-        return {
-            "valid": is_valid,
-            "structure_valid": is_valid
-        }
-    
-    except Exception as e:
-        return {
-            "valid": False,
-            "error": str(e)
-        }
-
-
-# Get example templates
-@app.get("/api/templates")
-async def get_templates():
-    """Get pre-built fintech transformation templates"""
-    templates = {
-        "kyc": {
-            "name": "KYC Data Transformation",
-            "description": "Transform customer verification data between systems",
-            "input_example": {
-                "customer_id": "CUST001",
-                "first_name": "John",
-                "last_name": "Doe",
-                "dob": "1990-01-15",
-                "address": {
-                    "street": "123 Main St",
-                    "city": "Mumbai",
-                    "state": "Maharashtra",
-                    "zip": "400001"
-                },
-                "documents": [
-                    {"type": "PAN", "number": "ABCDE1234F"},
-                    {"type": "AADHAAR", "number": "123456789012"}
-                ]
-            },
-            "output_example": {
-                "clientId": "CUST001",
-                "fullName": "John Doe",
-                "dateOfBirth": "1990-01-15",
-                "location": {
-                    "addressLine": "123 Main St",
-                    "cityName": "Mumbai",
-                    "stateName": "Maharashtra",
-                    "postalCode": "400001"
-                },
-                "identityDocs": {
-                    "pan": "ABCDE1234F",
-                    "aadhaar": "123456789012"
-                }
-            }
+    return {
+        "status": "healthy",
+        "services": {
+            "ollama": "connected" if ollama_healthy else "disconnected",
+            "file_watcher": "active" if file_watcher_task and not file_watcher_task.done() else "inactive",
+            "websocket": f"{len(connection_manager.active_connections)} connections"
         },
-        "loan": {
-            "name": "Loan Application Mapping",
-            "description": "Convert loan application between bank systems",
-            "input_example": {
-                "application_id": "LOAN2024001",
-                "applicant": {
-                    "name": "Priya Sharma",
-                    "email": "priya@email.com",
-                    "phone": "+919876543210"
-                },
-                "loan_details": {
-                    "amount": 500000,
-                    "tenure_months": 60,
-                    "purpose": "Home Purchase",
-                    "interest_rate": 8.5
-                }
-            },
-            "output_example": {
-                "loanApplicationNumber": "LOAN2024001",
-                "borrower": {
-                    "fullName": "Priya Sharma",
-                    "emailAddress": "priya@email.com",
-                    "mobileNumber": "+919876543210"
-                },
-                "loanInformation": {
-                    "principalAmount": 500000,
-                    "tenureInMonths": 60,
-                    "loanPurpose": "Home Purchase",
-                    "rateOfInterest": 8.5
-                }
-            }
-        },
-        "transaction": {
-            "name": "Transaction Record Conversion",
-            "description": "Transform payment transaction data",
-            "input_example": {
-                "txn_id": "TXN123456",
-                "timestamp": "2025-01-15T10:30:00Z",
-                "from_account": "ACC001",
-                "to_account": "ACC002",
-                "amount": 1500.00,
-                "currency": "INR",
-                "status": "completed"
-            },
-            "output_example": {
-                "transactionReference": "TXN123456",
-                "transactionDate": "2025-01-15T10:30:00Z",
-                "debitAccount": "ACC001",
-                "creditAccount": "ACC002",
-                "transactionAmount": {
-                    "value": 1500.00,
-                    "currencyCode": "INR"
-                },
-                "transactionStatus": "COMPLETED"
-            }
-        }
+        "version": "2.0.0"
     }
-    
-    return {"templates": templates}
-
 
 # Root endpoint
 @app.get("/")
 async def root():
-    """Root endpoint with API information"""
     return {
-        "message": "Welcome to JSONGenie API",
-        "version": "1.0.0",
-        "endpoints": {
-            "health": "/api/health",
-            "transform": "/api/transform",
-            "generate_jolt": "/api/generate-jolt",
-            "validate": "/api/validate-json",
-            "templates": "/api/templates"
-        },
-        "docs": "/docs"
+        "message": "JSONGenie v2.0 - Agentic JSON Transformation",
+        "features": [
+            "Autonomous file system monitoring",
+            "Adaptive JOLT generation",
+            "Real-time WebSocket updates",
+            "Ollama-powered (local LLM)"
+        ],
+        "docs": "/docs",
+        "websocket": "/ws"
     }
-
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True
+    )
