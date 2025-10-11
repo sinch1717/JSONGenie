@@ -7,8 +7,8 @@ import FileManager from './components/FileManager';
 import JSONViewer from './components/JSONViewer';
 import JOLTViewer from './components/JOLTViewer';
 import NotificationCenter from './components/NotificationCenter';
-import { useWebSocket } from './hooks/useWebSocket';
-import { api } from './services/api';
+import { useWebSocket } from './hooks/useWebsocket';
+import api from './services/api';
 
 function App() {
   // WebSocket connection
@@ -23,6 +23,7 @@ function App() {
   const [systemHealth, setSystemHealth] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [activeView, setActiveView] = useState('dashboard'); // dashboard | history | settings
+  const [darkMode, setDarkMode] = useState(false);
 
   // Load system health on mount
   useEffect(() => {
@@ -270,21 +271,21 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
+  <div className={`min-h-screen transition-colors duration-500 ${darkMode ? 'bg-gradient-to-br from-gray-900 via-gray-800 to-gray-700 text-white' : 'bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 text-slate-900'}`}>
       {/* Header */}
       <header className="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
+  <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             {/* Logo & Title */}
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
+              <div className={`w-10 h-10 ${darkMode ? 'bg-gradient-to-br from-purple-700 to-indigo-900' : 'bg-gradient-to-br from-blue-600 to-indigo-600'} rounded-xl flex items-center justify-center shadow-lg animate-spin-slow`}>
                 <Sparkles className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                <h1 className={`text-2xl font-bold ${darkMode ? 'bg-gradient-to-r from-purple-400 to-indigo-400' : 'bg-gradient-to-r from-blue-600 to-indigo-600'} bg-clip-text text-transparent`}>
                   JSONGenie v2.0
                 </h1>
-                <p className="text-xs text-slate-600">Agentic JSON Transformation Platform</p>
+                <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>Agentic JSON Transformation Platform</p>
               </div>
             </div>
 
@@ -360,18 +361,25 @@ function App() {
                 </span>
               </div>
 
+              {/* Dark/Light Mode Toggle */}
+              <button
+                onClick={() => setDarkMode(!darkMode)}
+                className={`p-2 ${darkMode ? 'text-yellow-400' : 'text-slate-600'} hover:bg-slate-100 rounded-lg transition-colors`}
+                title={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              >
+                {darkMode ? <Zap className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
+              </button>
               {/* Settings Button */}
               <button
                 onClick={() => setShowSettings(!showSettings)}
-                className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                className={`p-2 ${darkMode ? 'text-gray-300' : 'text-slate-600'} hover:bg-slate-100 rounded-lg transition-colors`}
                 title="Settings"
               >
                 <Settings className="w-5 h-5" />
               </button>
-
               {/* Info Button */}
               <button
-                className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                className={`p-2 ${darkMode ? 'text-gray-300' : 'text-slate-600'} hover:bg-slate-100 rounded-lg transition-colors`}
                 title="Help"
               >
                 <Info className="w-5 h-5" />
@@ -393,6 +401,18 @@ function App() {
         {/* Dashboard View */}
         {activeView === 'dashboard' && (
           <>
+            {/* Hero Section */}
+            <div className={`rounded-xl shadow-lg mb-8 p-8 flex flex-col items-center justify-center text-center sexy-card ${darkMode ? 'bg-gradient-to-br from-indigo-900 via-purple-900 to-gray-900' : 'bg-gradient-to-br from-blue-100 via-indigo-100 to-purple-100'}`}>
+              <h2 className={`text-4xl font-extrabold mb-4 sexy-animated-gradient bg-clip-text text-transparent`}>Agentic JSON Transformation for Fintech</h2>
+              <p className={`text-lg mb-6 ${darkMode ? 'text-gray-300' : 'text-slate-700'}`}>Empower your data workflows with AI-driven, real-time, privacy-first JSON transformation. Built for Udgama 2025 Hackathon.</p>
+              <button
+                onClick={() => setActiveView('transformations')}
+                className={`px-8 py-3 rounded-full font-semibold text-lg shadow-lg transition-all duration-300 sexy-btn ${darkMode ? 'bg-purple-700 hover:bg-indigo-700 text-white' : 'bg-blue-600 hover:bg-indigo-600 text-white'} sexy-bounce`}
+              >
+                Get Started
+              </button>
+            </div>
+
             {/* Top Section - Agent Monitor & File Manager */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
               {/* Agent Monitor - 1 column */}
@@ -420,86 +440,56 @@ function App() {
             </div>
 
             {/* Info Panel */}
-            <div className="bg-white rounded-xl shadow-lg border border-slate-200 p-6">
+            <div className={`rounded-xl shadow-lg border p-6 ${darkMode ? 'bg-gray-900 border-gray-700' : 'bg-white border-slate-200'}`}>
               <div className="flex items-start gap-4">
-                <div className="p-3 bg-blue-100 rounded-lg">
-                  <Zap className="w-6 h-6 text-blue-600" />
+                <div className={`p-3 ${darkMode ? 'bg-purple-900' : 'bg-blue-100'} rounded-lg`}>
+                  <Zap className={`w-6 h-6 ${darkMode ? 'text-purple-400' : 'text-blue-600'}`} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-lg font-bold text-slate-800 mb-3">
-                    🤖 How JSONGenie Works
-                  </h3>
+                  <h3 className={`text-lg font-bold mb-3 ${darkMode ? 'text-white' : 'text-slate-800'}`}>🤖 How JSONGenie Works</h3>
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg">
+                    <div className={`p-4 rounded-lg ${darkMode ? 'bg-gradient-to-br from-gray-800 to-blue-900' : 'bg-gradient-to-br from-blue-50 to-blue-100'}`}>
                       <div className="text-3xl mb-2">📂</div>
-                      <h4 className="font-semibold text-slate-800 mb-1 text-sm">
-                        1. Upload Files
-                      </h4>
-                      <p className="text-xs text-slate-600">
-                        Upload input and target JSON files to the workspace
-                      </p>
+                      <h4 className={`font-semibold mb-1 text-sm ${darkMode ? 'text-white' : 'text-slate-800'}`}>1. Upload Files</h4>
+                      <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>Upload input and target JSON files to the workspace</p>
                     </div>
-                    <div className="p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg">
+                    <div className={`p-4 rounded-lg ${darkMode ? 'bg-gradient-to-br from-gray-800 to-green-900' : 'bg-gradient-to-br from-green-50 to-green-100'}`}>
                       <div className="text-3xl mb-2">👁️</div>
-                      <h4 className="font-semibold text-slate-800 mb-1 text-sm">
-                        2. Agent Monitors
-                      </h4>
-                      <p className="text-xs text-slate-600">
-                        File watcher detects changes automatically in real-time
-                      </p>
+                      <h4 className={`font-semibold mb-1 text-sm ${darkMode ? 'text-white' : 'text-slate-800'}`}>2. Agent Monitors</h4>
+                      <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>File watcher detects changes automatically in real-time</p>
                     </div>
-                    <div className="p-4 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg">
+                    <div className={`p-4 rounded-lg ${darkMode ? 'bg-gradient-to-br from-gray-800 to-purple-900' : 'bg-gradient-to-br from-purple-50 to-purple-100'}`}>
                       <div className="text-3xl mb-2">🧠</div>
-                      <h4 className="font-semibold text-slate-800 mb-1 text-sm">
-                        3. AI Analyzes
-                      </h4>
-                      <p className="text-xs text-slate-600">
-                        Ollama analyzes changes and calculates confidence score
-                      </p>
+                      <h4 className={`font-semibold mb-1 text-sm ${darkMode ? 'text-white' : 'text-slate-800'}`}>3. AI Analyzes</h4>
+                      <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>Ollama analyzes changes and calculates confidence score</p>
                     </div>
-                    <div className="p-4 bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg">
+                    <div className={`p-4 rounded-lg ${darkMode ? 'bg-gradient-to-br from-gray-800 to-orange-900' : 'bg-gradient-to-br from-orange-50 to-orange-100'}`}>
                       <div className="text-3xl mb-2">⚡</div>
-                      <h4 className="font-semibold text-slate-800 mb-1 text-sm">
-                        4. Auto-Generate
-                      </h4>
-                      <p className="text-xs text-slate-600">
-                        JOLT specs generated and updated automatically
-                      </p>
+                      <h4 className={`font-semibold mb-1 text-sm ${darkMode ? 'text-white' : 'text-slate-800'}`}>4. Auto-Generate</h4>
+                      <p className={`text-xs ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>JOLT specs generated and updated automatically</p>
                     </div>
                   </div>
 
                   {/* Stats */}
                   <div className="mt-6 grid grid-cols-3 gap-4">
-                    <div className="text-center p-3 bg-slate-50 rounded-lg">
-                      <div className="text-2xl font-bold text-blue-600">
-                        {notifications.filter(n => n.type === 'success').length}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-1">
-                        Successful Updates
-                      </div>
+                    <div className={`text-center p-3 rounded-lg ${darkMode ? 'bg-gray-800' : 'bg-slate-50'}`}>
+                      <div className={`text-2xl font-bold ${darkMode ? 'text-blue-400' : 'text-blue-600'}`}>{notifications.filter(n => n.type === 'success').length}</div>
+                      <div className={`text-xs mt-1 ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>Successful Updates</div>
                     </div>
-                    <div className="text-center p-3 bg-slate-50 rounded-lg">
-                      <div className="text-2xl font-bold text-green-600">
-                        {systemHealth?.services?.websocket || '0'}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-1">
-                        Active Connections
-                      </div>
+                    <div className={`text-center p-3 rounded-lg ${darkMode ? 'bg-gray-800' : 'bg-slate-50'}`}>
+                      <div className={`text-2xl font-bold ${darkMode ? 'text-green-400' : 'text-green-600'}`}>{systemHealth?.services?.websocket || '0'}</div>
+                      <div className={`text-xs mt-1 ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>Active Connections</div>
                     </div>
-                    <div className="text-center p-3 bg-slate-50 rounded-lg">
-                      <div className="text-2xl font-bold text-purple-600">
-                        {notifications.filter(n => n.type === 'warning').length}
-                      </div>
-                      <div className="text-xs text-slate-600 mt-1">
-                        Pending Reviews
-                      </div>
+                    <div className={`text-center p-3 rounded-lg ${darkMode ? 'bg-gray-800' : 'bg-slate-50'}`}>
+                      <div className={`text-2xl font-bold ${darkMode ? 'text-purple-400' : 'text-purple-600'}`}>{notifications.filter(n => n.type === 'warning').length}</div>
+                      <div className={`text-xs mt-1 ${darkMode ? 'text-gray-300' : 'text-slate-600'}`}>Pending Reviews</div>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </>
-        )}
+  )}
 
         {/* Transformations View */}
         {activeView === 'transformations' && (

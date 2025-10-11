@@ -12,7 +12,7 @@ class OllamaService:
     """Service for interacting with Ollama LLM"""
     
     def __init__(self):
-        self.host = settings.OLLAMA_HOST
+        self.host = settings.OLLAMA_URL
         self.model = settings.OLLAMA_MODEL
         self.timeout = settings.OLLAMA_TIMEOUT
     

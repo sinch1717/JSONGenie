@@ -1,61 +1,59 @@
 from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional, List
 from datetime import datetime
+from app.model import UseCaseType
 
 
 class TransformRequest(BaseModel):
     """Request model for JSON transformation"""
-    input: Dict[str, Any] = Field(..., description="Input JSON data")
-    spec: Dict[str, Any] = Field(..., description="JOLT specification")
+    input_json: Dict[str, Any] = Field(..., description="Input JSON data to transform")
+    jolt_spec: List[Dict[str, Any]] = Field(..., description="JOLT specification to apply")
+    use_case: Optional[UseCaseType] = Field(default=UseCaseType.GENERAL, description="Use case for the transformation")
+    user_id: Optional[str] = Field(default=None, description="Optional user ID for tracking")
 
 
 class TransformResponse(BaseModel):
     """Response model for JSON transformation"""
     output: Dict[str, Any] = Field(..., description="Transformed JSON output")
-    metadata: Optional[Dict[str, Any]] = Field(default=None, description="Transformation metadata")
+    success: bool = Field(..., description="Whether the transformation was successful")
+    processing_time: float = Field(..., description="Time taken for transformation in seconds")
+    message: str = Field(..., description="Status or error message")
 
 
 class GenerateJoltRequest(BaseModel):
     """Request model for JOLT spec generation"""
-    input: Dict[str, Any] = Field(..., description="Input JSON structure")
-    target: Dict[str, Any] = Field(..., description="Target JSON structure")
+    input_json: Dict[str, Any] = Field(..., description="Input JSON structure")
+    target_json: Dict[str, Any] = Field(..., description="Target JSON structure")
+    use_case: Optional[UseCaseType] = Field(default=UseCaseType.GENERAL, description="Use case for generation")
 
 
 class GenerateJoltResponse(BaseModel):
     """Response model for JOLT spec generation"""
-    spec: Dict[str, Any] = Field(..., description="Generated JOLT specification")
-    metadata: Optional[Dict[str, Any]] = Field(default=None, description="Generation metadata")
+    jolt_spec: List[Dict[str, Any]] = Field(..., description="Generated JOLT specification")
+    success: bool = Field(..., description="Whether generation was successful")
+    message: str = Field(..., description="Status or error message")
 
 
 class ValidateJoltRequest(BaseModel):
     """Request model for JOLT validation"""
-    spec: Dict[str, Any] = Field(..., description="JOLT specification to validate")
-    input: Optional[Dict[str, Any]] = Field(default=None, description="Sample input for testing")
+    jolt_spec: List[Dict[str, Any]] = Field(..., description="JOLT specification to validate")
+    test_input: Optional[Dict[str, Any]] = Field(default=None, description="Optional test input for validation")
 
 
 class ValidateJoltResponse(BaseModel):
     """Response model for JOLT validation"""
-    valid: bool = Field(..., description="Whether the spec is valid")
-    errors: List[str] = Field(default_factory=list, description="Validation errors")
-    warnings: List[str] = Field(default_factory=list, description="Validation warnings")
-    suggestions: List[str] = Field(default_factory=list, description="Improvement suggestions")
+    is_valid: bool = Field(..., description="Whether the spec is valid")
+    errors: Optional[List[str]] = Field(default=None, description="Validation errors if any")
+    message: str = Field(..., description="Validation status message")
 
 
 class TransformationHistory(BaseModel):
     """Model for transformation history record"""
-    id: int
-    input_file: str
-    target_file: Optional[str]
-    jolt_spec_file: Optional[str]
-    output_file: Optional[str]
-    status: str
-    error_message: Optional[str]
-    created_at: str
-    completed_at: Optional[str]
-    metadata: Optional[Dict[str, Any]]
-
-
-class TriggerTransformationRequest(BaseModel):
-    """Request model for triggering manual transformation"""
-    input_file: str = Field(..., description="Input file name")
-    target_file: str = Field(..., description="Target file name")
+    id: str = Field(..., description="Unique ID for the transformation")
+    timestamp: datetime = Field(..., description="When the transformation occurred")
+    input_json: Dict[str, Any] = Field(..., description="Original input JSON")
+    output_json: Dict[str, Any] = Field(..., description="Transformed output JSON")
+    use_case: UseCaseType = Field(..., description="Use case of the transformation")
+    success: bool = Field(..., description="Whether transformation succeeded")
+    processing_time: float = Field(..., description="Time taken in seconds")
+    user_id: Optional[str] = Field(default=None, description="Optional user ID")

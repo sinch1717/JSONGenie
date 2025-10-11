@@ -2,11 +2,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
-from app.api import websocket, transform, files
+from app.api import websocket
+from app.api import transform
+from app.api import files
 from app.services.ollama_service import ollama_service
 from app.services.gemini_bridge import gemini_bridge
 from app.utils.logger import get_logger
-
+from app.api import gemini
 logger = get_logger(__name__)
 
 
@@ -15,8 +17,8 @@ async def lifespan(app: FastAPI):
     """Application lifespan events"""
     # Startup
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION}")
-    logger.info(f"Ollama host: {settings.OLLAMA_HOST}")
-    logger.info(f"Workspace: {settings.WORKSPACE_ROOT}")
+    logger.info(f"Ollama URL: {settings.OLLAMA_URL}")
+    logger.info(f"Workspace: {settings.WORKSPACE_DIR}")
     
     # Check service availability
     ollama_available = await ollama_service.check_availability()
@@ -59,6 +61,9 @@ app.include_router(
     prefix=f"{settings.API_PREFIX}/files",
     tags=["Files"]
 )
+
+# Add Gemini router as shown in the image
+app.include_router(gemini.router, prefix="/api", tags=["Gemini"])
 
 
 @app.get("/")
